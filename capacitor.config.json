@@ -1,0 +1,6 @@
+{
+  "appId": "com.lumendrift.game",
+  "appName": "Lumen Drift",
+  "webDir": "www",
+  "ios": { "contentInset": "never" }
+}
