@@ -1,0 +1,44 @@
+name: Build iOS app
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 20}
+      - run: npm install
+      - run: npx cap add ios
+      - name: Landscape, hidden status bar, icon
+        run: |
+          P=ios/App/App/Info.plist
+          for K in UISupportedInterfaceOrientations UISupportedInterfaceOrientations~ipad; do
+            /usr/libexec/PlistBuddy -c "Delete :$K" $P || true
+            /usr/libexec/PlistBuddy -c "Add :$K array" $P
+            /usr/libexec/PlistBuddy -c "Add :$K:0 string UIInterfaceOrientationLandscapeLeft" $P
+            /usr/libexec/PlistBuddy -c "Add :$K:1 string UIInterfaceOrientationLandscapeRight" $P
+          done
+          /usr/libexec/PlistBuddy -c "Delete :UIStatusBarHidden" $P || true
+          /usr/libexec/PlistBuddy -c "Add :UIStatusBarHidden bool true" $P
+          /usr/libexec/PlistBuddy -c "Delete :UIViewControllerBasedStatusBarAppearance" $P || true
+          /usr/libexec/PlistBuddy -c "Add :UIViewControllerBasedStatusBarAppearance bool false" $P
+          /usr/libexec/PlistBuddy -c "Delete :UIRequiresFullScreen" $P || true
+          /usr/libexec/PlistBuddy -c "Add :UIRequiresFullScreen bool true" $P
+          cp resources/icon-1024.png ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png
+      - run: npx cap sync ios
+      - name: Build (unsigned)
+        working-directory: ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release \
+            -sdk iphoneos -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qr LumenDrift.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LumenDrift-ipa
+          path: ios/App/LumenDrift.ipa
